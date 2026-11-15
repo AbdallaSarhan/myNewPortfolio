@@ -1,0 +1,160 @@
+---
+import { Image } from "astro:assets";
+import Base from "../layouts/Base.astro";
+import avatar from "../assets/avatar.jpeg";
+import { links } from "../data/site";
+
+const toolbox = [
+  { label: "languages", items: "Python · SQL · Java · TypeScript · C/C++ · Bash" },
+  { label: "ai & ml", items: "LangChain · LangGraph · RAG · OpenAI & Anthropic APIs · Ollama · Hugging Face · PyTorch" },
+  { label: "backend", items: "FastAPI · Flask · Spring Boot · Node.js · React" },
+  { label: "cloud & data", items: "AWS · GCP · Docker · Kubernetes · OpenShift · Kafka · PostgreSQL · MongoDB" },
+];
+---
+
+<Base title="About — Abdalla Sarhan">
+  <section class="about">
+    <figure class="polaroid">
+      <Image
+        src={avatar}
+        alt="Abdalla smiling in a red hoodie at a string-lit restaurant patio"
+        width={840}
+        widths={[420, 840]}
+        sizes="(max-width: 480px) 90vw, 420px"
+        loading="eager"
+      />
+      <figcaption class="hand">me, probably thinking about a side project</figcaption>
+    </figure>
+
+    <div class="text">
+      <p class="hand hi">a bit about me —</p>
+      <h1>Curious first, engineer second.</h1>
+      <p>
+        I'm a software engineer in Toronto. These days I build AI assistants and agents at CIBC: RAG systems that turn
+        piles of internal documents into answers people can actually use.
+      </p>
+      <p>
+        I think like a builder first. Most of what I've made started with a problem I had myself, like shipping something
+        across the country or not knowing what to cook tonight. Then I couldn't stop thinking about it until it was fixed.
+        I like owning the whole thing: the idea, the product decisions, the code, the launch, and figuring out whether
+        anyone actually wants it.
+      </p>
+      <p>
+        That's the same mindset I bring to work: find the slow, painful process nobody has questioned yet, and build
+        the thing that makes it disappear.
+      </p>
+      <p>
+        Over the years that curiosity has taken me through cloud infrastructure, security, mobile apps, and now LLMs.
+        I'm happiest when I'm learning something that doesn't make sense to me yet.
+      </p>
+      <p class="placeholder">[Outside of code: hobbies, where you're from, what you're into. One or two lines.]</p>
+      <div class="ctas">
+        <a class="btn btn-solid" href={links.calendly} target="_blank" rel="noopener">book a call</a>
+        <a class="btn btn-ghost" href={links.linkedin} target="_blank" rel="noopener">find me on linkedin</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="toolbox-title">
+    <div class="section-head">
+      <h2 id="toolbox-title" class="section-title">Toolbox</h2>
+      <span class="section-aside">(always growing)</span>
+    </div>
+    <dl class="toolbox">
+      {
+        toolbox.map((row) => (
+          <div>
+            <dt class="mono">{row.label}</dt>
+            <dd>{row.items}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </section>
+</Base>
+
+<style>
+  .about {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 48px 64px;
+    align-items: center;
+    padding: 48px 0 72px;
+  }
+  .polaroid {
+    margin: 0;
+    background: var(--paper-card);
+    border: 1.5px solid var(--ink);
+    padding: 14px 14px 18px;
+    box-shadow: var(--shadow-hard);
+    transform: rotate(-2deg);
+    max-width: 420px;
+    justify-self: center;
+  }
+  .polaroid img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    object-position: 50% 30%; /* keep the face in frame */
+  }
+  figcaption {
+    font-size: 22px;
+    text-align: center;
+    margin-top: 10px;
+  }
+  .text {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    font-size: 18px;
+    line-height: 1.65;
+    color: var(--ink-soft);
+  }
+  .hi {
+    font-size: 28px;
+    transform: rotate(-2deg);
+    transform-origin: left;
+  }
+  h1 {
+    font-size: clamp(36px, 5vw, 56px);
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .placeholder {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--ink-muted);
+  }
+  .ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .toolbox {
+    margin: 0;
+  }
+  .toolbox div {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr);
+    gap: 4px 32px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  dt {
+    font-size: 14px;
+    color: var(--ink-muted);
+  }
+  dd {
+    margin: 0;
+    font-size: 18px;
+  }
+  @media (max-width: 560px) {
+    .toolbox div {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

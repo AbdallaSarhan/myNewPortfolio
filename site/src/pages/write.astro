@@ -1,0 +1,983 @@
+---
+import "../styles/global.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Write — abdalla.sarhan</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Caveat:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="/" class="mono logo">abdalla.sarhan/<span>write</span></a>
+      <div class="top-actions">
+        <span id="mode" class="mono mode"></span>
+        <button id="btn-notes" class="link-btn mono" type="button">my notes</button>
+        <button id="btn-new" class="link-btn mono" type="button">+ new</button>
+        <button id="btn-signout" class="link-btn mono" type="button" hidden>sign out</button>
+      </div>
+    </header>
+
+    <!-- Sign in (deployed site only) -->
+    <section id="signin" class="signin page" hidden>
+      <p class="hand hi">before we start —</p>
+      <h1>Connect to GitHub</h1>
+      <p class="muted">
+        Notes are saved to your repo, and the site rebuilds itself. Paste a fine-grained GitHub token that only has
+        access to <span class="mono">myNewPortfolio</span> with <strong>Contents: read &amp; write</strong>. It's stored in
+        this browser only.
+      </p>
+      <form id="signin-form" class="signin-form">
+        <label>
+          <span class="mono label">token</span>
+          <input id="token" type="password" autocomplete="off" spellcheck="false" required placeholder="github_pat_…" />
+        </label>
+        <label>
+          <span class="mono label">branch</span>
+          <input id="branch" type="text" autocomplete="off" spellcheck="false" />
+        </label>
+        <button class="btn btn-solid" type="submit">connect</button>
+        <p id="signin-error" class="mono error" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- Editor -->
+    <main id="editor" class="workspace" hidden>
+      <article class="page">
+        <div class="margin-row">
+          <span id="stamp" class="stamp stamp-pen">NEW NOTE</span>
+          <label class="date-field">
+            <span class="sr-only">Date</span>
+            <input id="date" type="date" class="hand" required />
+          </label>
+        </div>
+
+        <label class="sr-only" for="title">Title</label>
+        <textarea id="title" class="title" rows="1" placeholder="What got you curious?" spellcheck="true"></textarea>
+        <p id="slug" class="mono slug"></p>
+
+        <label class="teaser-field">
+          <span class="mono label">teaser</span>
+          <input
+            id="teaser"
+            class="hand teaser"
+            type="text"
+            placeholder="one or two lines for the homepage card…"
+            maxlength="220"
+          />
+        </label>
+
+        <label class="tags-field">
+          <span class="mono label">tags</span>
+          <input id="tags" class="mono" type="text" placeholder="llms, ollama" spellcheck="false" />
+        </label>
+
+        <div class="tabs" role="group" aria-label="Editor view">
+          <button id="tab-write" class="tab mono" type="button" aria-pressed="true">write</button>
+          <button id="tab-preview" class="tab mono" type="button" aria-pressed="false">preview</button>
+          <span class="mono hint">⌘B bold · ⌘I italic · ⌘K link · ⌘S save · ⌘↵ publish</span>
+        </div>
+
+        <label class="sr-only" for="body">Note</label>
+        <textarea id="body" class="body" placeholder="Start writing. Markdown works: ## headings, **bold**, - lists, `code`…"></textarea>
+        <div id="preview" class="preview prose" hidden></div>
+      </article>
+
+      <footer class="savebar">
+        <p id="status" class="mono status" role="status" aria-live="polite"></p>
+        <div class="save-actions">
+          <a id="view-link" class="mono view-link" href="#" target="_blank" rel="noopener" hidden>view on site ↗</a>
+          <button id="btn-draft" class="btn btn-ghost" type="button">save draft</button>
+          <button id="btn-publish" class="btn btn-solid" type="button">publish</button>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Notes list -->
+    <aside id="panel" class="panel" hidden aria-labelledby="panel-title">
+      <div class="panel-head">
+        <h2 id="panel-title">My notes</h2>
+        <button id="btn-close-panel" class="link-btn mono" type="button">close ✕</button>
+      </div>
+      <p id="panel-msg" class="mono muted"></p>
+      <ul id="note-list" class="note-list"></ul>
+    </aside>
+
+    <script>
+      import { marked } from "marked";
+      import { emptyNote, parseNote, serializeNote, slugify, type NoteDoc } from "../lib/writer/note-file";
+      import {
+        localStorageBackend,
+        githubBackend,
+        verifyGitHub,
+        StorageError,
+        type NoteStorage,
+        type StoredNote,
+      } from "../lib/writer/storage";
+      import { writerRepo } from "../data/writer";
+
+      const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+      const el = {
+        signin: $("signin"),
+        signinForm: $<HTMLFormElement>("signin-form"),
+        token: $<HTMLInputElement>("token"),
+        branch: $<HTMLInputElement>("branch"),
+        signinError: $("signin-error"),
+        editor: $("editor"),
+        mode: $("mode"),
+        btnNotes: $<HTMLButtonElement>("btn-notes"),
+        btnNew: $<HTMLButtonElement>("btn-new"),
+        btnSignout: $<HTMLButtonElement>("btn-signout"),
+        stamp: $("stamp"),
+        date: $<HTMLInputElement>("date"),
+        title: $<HTMLTextAreaElement>("title"),
+        slug: $("slug"),
+        teaser: $<HTMLInputElement>("teaser"),
+        tags: $<HTMLInputElement>("tags"),
+        tabWrite: $<HTMLButtonElement>("tab-write"),
+        tabPreview: $<HTMLButtonElement>("tab-preview"),
+        body: $<HTMLTextAreaElement>("body"),
+        preview: $("preview"),
+        status: $("status"),
+        viewLink: $<HTMLAnchorElement>("view-link"),
+        btnDraft: $<HTMLButtonElement>("btn-draft"),
+        btnPublish: $<HTMLButtonElement>("btn-publish"),
+        panel: $("panel"),
+        panelMsg: $("panel-msg"),
+        noteList: $("note-list"),
+        btnClosePanel: $<HTMLButtonElement>("btn-close-panel"),
+      };
+
+      /* ---------- browser storage (never throws) ---------- */
+      const KEYS = { token: "write.github-token", branch: "write.github-branch", autosave: "write.autosave" };
+      const kv = {
+        get: (k: string) => {
+          try {
+            return localStorage.getItem(k);
+          } catch {
+            return null;
+          }
+        },
+        set: (k: string, v: string) => {
+          try {
+            localStorage.setItem(k, v);
+          } catch {
+            /* private mode */
+          }
+        },
+        del: (k: string) => {
+          try {
+            localStorage.removeItem(k);
+          } catch {
+            /* private mode */
+          }
+        },
+      };
+
+      /* ---------- state ---------- */
+      type Current = { id: string | null; sha?: string; published: boolean };
+      let storage: NoteStorage | null = null;
+      let current: Current = { id: null, published: false };
+      let dirty = false;
+      let saving = false;
+      let autosaveTimer: number | undefined;
+
+      /* ---------- form <-> note ---------- */
+      function readForm(): NoteDoc {
+        return {
+          title: el.title.value.trim(),
+          date: el.date.value,
+          teaser: el.teaser.value.trim(),
+          tags: el.tags.value
+            .split(",")
+            .map((t) => t.trim().toLowerCase())
+            .filter(Boolean),
+          draft: !current.published,
+          body: el.body.value,
+        };
+      }
+
+      function fillForm(doc: NoteDoc) {
+        el.title.value = doc.title;
+        el.date.value = doc.date;
+        el.teaser.value = doc.teaser;
+        el.tags.value = doc.tags.join(", ");
+        el.body.value = doc.body;
+        autoGrow(el.title);
+        if (!el.preview.hidden) renderPreview();
+      }
+
+      function autoGrow(t: HTMLTextAreaElement) {
+        t.style.height = "auto";
+        t.style.height = `${t.scrollHeight}px`;
+      }
+
+      function setStatus(text: string, tone: "muted" | "ok" | "error" = "muted") {
+        el.status.textContent = text;
+        el.status.dataset.tone = tone;
+      }
+
+      function updateChrome() {
+        const { id, published } = current;
+        el.stamp.textContent = !id ? "NEW NOTE" : published ? "PUBLISHED" : "DRAFT";
+        el.stamp.className = `stamp ${published ? "stamp-rust" : "stamp-pen"}`;
+        el.btnPublish.textContent = published ? "update" : "publish";
+        el.btnDraft.textContent = published ? "unpublish" : "save draft";
+        el.slug.textContent = id ? `/notes/${id}` : `/notes/${slugify(el.title.value || "…")} · set when first saved`;
+        el.viewLink.hidden = !(id && published);
+        if (id) el.viewLink.href = `/notes/${id}`;
+      }
+
+      function markDirty() {
+        dirty = true;
+        updateChrome();
+        setStatus("unsaved changes");
+        window.clearTimeout(autosaveTimer);
+        autosaveTimer = window.setTimeout(() => {
+          kv.set(KEYS.autosave, JSON.stringify({ current, doc: readForm(), at: Date.now() }));
+          setStatus("unsaved · kept safe in this browser");
+        }, 500);
+      }
+
+      function clean() {
+        dirty = false;
+        window.clearTimeout(autosaveTimer);
+        kv.del(KEYS.autosave);
+        updateChrome();
+      }
+
+      /* ---------- open / new ---------- */
+      function confirmDiscard() {
+        return !dirty || confirm("You have unsaved changes. Discard them?");
+      }
+
+      function startNewNote() {
+        current = { id: null, published: false };
+        fillForm(emptyNote());
+        clean();
+        setStatus("new note");
+        el.title.focus();
+      }
+
+      function openNote(note: StoredNote) {
+        const doc = parseNote(note.raw);
+        current = { id: note.id, sha: note.sha, published: !doc.draft };
+        fillForm(doc);
+        clean();
+        setStatus(`opened ${note.id}.md`);
+        closePanel();
+        history.replaceState(null, "", `?note=${encodeURIComponent(note.id)}${location.search.includes("github") ? "&github" : ""}`);
+      }
+
+      /* ---------- save ---------- */
+      async function save(publish: boolean) {
+        if (!storage || saving) return;
+        const doc = readForm();
+        if (!doc.title) {
+          setStatus("give it a title first", "error");
+          el.title.focus();
+          return;
+        }
+        if (!doc.date) {
+          setStatus("pick a date", "error");
+          el.date.focus();
+          return;
+        }
+        if (publish && !doc.teaser) {
+          setStatus("add a teaser first. It shows on the homepage card", "error");
+          el.teaser.focus();
+          return;
+        }
+        doc.draft = !publish;
+        const raw = serializeNote(doc);
+
+        saving = true;
+        el.btnDraft.disabled = el.btnPublish.disabled = true;
+        setStatus(publish ? "publishing…" : "saving…");
+        try {
+          let id = current.id;
+          let sha: string;
+          if (id) {
+            sha = await storage.save(id, raw, current.sha);
+          } else {
+            // New note: claim a free file name (title-slug, title-slug-2, …)
+            const base = slugify(doc.title);
+            for (let n = 1; ; n++) {
+              const candidate = n === 1 ? base : `${base}-${n}`;
+              try {
+                sha = await storage.save(candidate, raw);
+                id = candidate;
+                break;
+              } catch (err) {
+                const taken = err instanceof StorageError && (err.status === 409 || err.status === 422);
+                if (taken && n < 20) continue;
+                throw err;
+              }
+            }
+          }
+          current = { id, sha, published: publish };
+          clean();
+          const where = storage.kind === "github" ? "" : ` · ${id}.md`;
+          setStatus(
+            publish
+              ? `published ✓${storage.kind === "github" ? " live in about a minute" : where}`
+              : `draft saved ✓ not on the live site${where}`,
+            "ok",
+          );
+          history.replaceState(null, "", `?note=${encodeURIComponent(id!)}${location.search.includes("github") ? "&github" : ""}`);
+        } catch (err) {
+          showError(err);
+        } finally {
+          saving = false;
+          el.btnDraft.disabled = el.btnPublish.disabled = false;
+        }
+      }
+
+      function showError(err: unknown) {
+        if (err instanceof StorageError) {
+          if (err.status === 401) return setStatus("GitHub rejected the token. Sign out and connect again", "error");
+          if (err.status === 409 || err.status === 422)
+            return setStatus("this note changed somewhere else. Copy your text, then reopen it from my notes", "error");
+          if (err.status === 404) return setStatus(`not found: ${err.message}. Check the branch exists`, "error");
+          return setStatus(`couldn't save: ${err.message}`, "error");
+        }
+        setStatus(`couldn't save: ${String((err as Error)?.message || err)}`, "error");
+      }
+
+      /* ---------- preview ---------- */
+      function renderPreview() {
+        const md = el.body.value.trim();
+        el.preview.innerHTML = md
+          ? (marked.parse(md, { async: false }) as string)
+          : '<p class="muted">Nothing to preview yet.</p>';
+      }
+
+      function setView(view: "write" | "preview") {
+        const preview = view === "preview";
+        if (preview) renderPreview();
+        el.body.hidden = preview;
+        el.preview.hidden = !preview;
+        el.tabWrite.setAttribute("aria-pressed", String(!preview));
+        el.tabPreview.setAttribute("aria-pressed", String(preview));
+        if (!preview) el.body.focus();
+      }
+
+      /* ---------- markdown shortcuts ---------- */
+      function wrapSelection(before: string, after: string) {
+        const t = el.body;
+        const { selectionStart: start, selectionEnd: end, value } = t;
+        const selected = value.slice(start, end);
+        t.setRangeText(before + selected + after, start, end, "end");
+        if (!selected) t.setSelectionRange(start + before.length, start + before.length);
+        markDirty();
+      }
+
+      /* ---------- notes panel ---------- */
+      async function openPanel() {
+        if (!storage) return;
+        el.panel.hidden = false;
+        el.noteList.replaceChildren();
+        el.panelMsg.textContent = "loading…";
+        el.btnClosePanel.focus();
+        try {
+          const notes = (await storage.list())
+            .map((n) => ({ note: n, doc: parseNote(n.raw) }))
+            .sort((a, b) => b.doc.date.localeCompare(a.doc.date));
+          el.panelMsg.textContent = notes.length ? "" : "no notes yet. Write your first one!";
+          el.noteList.replaceChildren(
+            ...notes.map(({ note, doc }) => {
+              const li = document.createElement("li");
+              const btn = document.createElement("button");
+              btn.type = "button";
+              const date = document.createElement("span");
+              date.className = "mono note-date";
+              date.textContent = doc.date;
+              const title = document.createElement("span");
+              title.className = "note-title";
+              title.textContent = doc.title || note.id;
+              btn.append(date, title);
+              if (doc.draft) {
+                const stamp = document.createElement("span");
+                stamp.className = "stamp stamp-pen";
+                stamp.textContent = "DRAFT";
+                btn.append(stamp);
+              }
+              btn.addEventListener("click", () => {
+                if (confirmDiscard()) openNote(note);
+              });
+              li.append(btn);
+              return li;
+            }),
+          );
+        } catch (err) {
+          el.panelMsg.textContent =
+            err instanceof StorageError ? `couldn't load notes: ${err.message}` : "couldn't load notes";
+        }
+      }
+
+      function closePanel() {
+        el.panel.hidden = true;
+      }
+
+      /* ---------- start ---------- */
+      async function start(s: NoteStorage) {
+        storage = s;
+        el.signin.hidden = true;
+        el.editor.hidden = false;
+        el.mode.textContent = s.label;
+        el.btnSignout.hidden = s.kind !== "github";
+
+        // 1. unsaved work from last time wins
+        try {
+          const saved = JSON.parse(kv.get(KEYS.autosave) || "null");
+          if (saved?.doc) {
+            current = saved.current;
+            fillForm(saved.doc);
+            dirty = true;
+            updateChrome();
+            setStatus("restored your unsaved changes");
+            return;
+          }
+        } catch {
+          kv.del(KEYS.autosave);
+        }
+
+        // 2. ?note=id opens that note
+        const id = new URLSearchParams(location.search).get("note");
+        if (id) {
+          try {
+            openNote(await s.get(id));
+            return;
+          } catch {
+            setStatus(`couldn't open ${id}`, "error");
+          }
+        }
+
+        // 3. otherwise a blank page
+        startNewNote();
+      }
+
+      function showSignin() {
+        el.signin.hidden = false;
+        el.editor.hidden = true;
+        el.branch.value = kv.get(KEYS.branch) || writerRepo.branch;
+        el.token.focus();
+      }
+
+      /* ---------- events ---------- */
+      for (const input of [el.date, el.teaser, el.tags, el.body]) input.addEventListener("input", markDirty);
+      el.title.addEventListener("input", () => {
+        autoGrow(el.title);
+        markDirty();
+      });
+      el.title.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          el.teaser.focus();
+        }
+      });
+
+      el.body.addEventListener("keydown", (e) => {
+        if (!(e.metaKey || e.ctrlKey)) return;
+        const k = e.key.toLowerCase();
+        if (k === "b") wrapSelection("**", "**");
+        else if (k === "i") wrapSelection("_", "_");
+        else if (k === "k") wrapSelection("[", "](https://)");
+        else return;
+        e.preventDefault();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !el.panel.hidden) return closePanel();
+        if (!(e.metaKey || e.ctrlKey) || el.editor.hidden) return;
+        if (e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          save(current.published);
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          save(true);
+        }
+      });
+
+      el.tabWrite.addEventListener("click", () => setView("write"));
+      el.tabPreview.addEventListener("click", () => setView("preview"));
+      el.btnDraft.addEventListener("click", () => save(false));
+      el.btnPublish.addEventListener("click", () => save(true));
+      el.btnNew.addEventListener("click", () => {
+        if (confirmDiscard()) startNewNote();
+      });
+      el.btnNotes.addEventListener("click", openPanel);
+      el.btnClosePanel.addEventListener("click", closePanel);
+      el.btnSignout.addEventListener("click", () => {
+        if (!confirmDiscard()) return;
+        kv.del(KEYS.token);
+        kv.del(KEYS.autosave);
+        location.href = location.pathname;
+      });
+
+      el.signinForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const config = {
+          ...writerRepo,
+          branch: el.branch.value.trim() || writerRepo.branch,
+          token: el.token.value.trim(),
+        };
+        el.signinError.textContent = "checking…";
+        try {
+          await verifyGitHub(config);
+          kv.set(KEYS.token, config.token);
+          kv.set(KEYS.branch, config.branch);
+          el.token.value = "";
+          el.signinError.textContent = "";
+          start(githubBackend(config));
+        } catch (err) {
+          el.signinError.textContent =
+            err instanceof StorageError && err.status === 401
+              ? "That token didn't work. Check it was copied in full."
+              : err instanceof StorageError && err.status === 404
+                ? "Can't see the repo with this token. Give it access to myNewPortfolio."
+                : `Couldn't connect: ${(err as Error).message}`;
+        }
+      });
+
+      window.addEventListener("beforeunload", (e) => {
+        if (dirty) e.preventDefault();
+      });
+
+      /* ---------- boot ---------- */
+      const useLocalFiles = import.meta.env.DEV && !new URLSearchParams(location.search).has("github");
+      if (useLocalFiles) {
+        start(localStorageBackend);
+      } else {
+        const token = kv.get(KEYS.token);
+        if (token) {
+          start(githubBackend({ ...writerRepo, branch: kv.get(KEYS.branch) || writerRepo.branch, token }));
+        } else {
+          showSignin();
+        }
+      }
+    </script>
+  </body>
+</html>
+
+<style>
+  [hidden] {
+    display: none !important;
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 20px;
+    padding: 10px var(--gutter);
+    background: color-mix(in srgb, var(--paper) 92%, transparent);
+    backdrop-filter: blur(6px);
+    border-bottom: 1.5px dashed var(--rule-dashed);
+  }
+  .logo {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .logo span {
+    color: var(--pen);
+  }
+  .top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 18px;
+  }
+  .mode {
+    font-size: 12px;
+    color: var(--ink-muted);
+    border: 1px solid var(--rule-dashed);
+    border-radius: 999px;
+    padding: 3px 10px;
+  }
+  .link-btn {
+    min-height: 44px;
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: 14px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .link-btn:hover {
+    text-decoration: underline wavy var(--pen);
+    text-underline-offset: 6px;
+  }
+
+  /* ---------- the page ---------- */
+  .workspace {
+    padding: 32px var(--gutter) 120px;
+  }
+  .page {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--paper-card);
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-hard);
+    padding: clamp(22px, 5vw, 56px);
+  }
+  .margin-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .date-field input {
+    font-size: 24px;
+    color: var(--pen);
+    background: none;
+    border: 0;
+    border-bottom: 1.5px dashed transparent;
+    padding: 2px 0;
+    transform: rotate(-2deg);
+  }
+  .date-field input:hover,
+  .date-field input:focus {
+    border-bottom-color: var(--pen);
+    outline: none;
+  }
+
+  textarea,
+  input {
+    font: inherit;
+    color: var(--ink);
+  }
+  .title {
+    width: 100%;
+    resize: none;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    padding: 0;
+    font-family: var(--font-display);
+    font-size: clamp(32px, 5vw, 48px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+  }
+  .title:focus,
+  .body:focus,
+  .teaser:focus,
+  .tags-field input:focus {
+    outline: none;
+  }
+  .title::placeholder,
+  .body::placeholder {
+    color: #a8a498;
+  }
+  .slug {
+    font-size: 12px;
+    color: var(--ink-muted);
+    margin: 6px 0 22px;
+  }
+
+  .label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin-bottom: 2px;
+  }
+  .teaser-field,
+  .tags-field {
+    display: block;
+    margin-bottom: 14px;
+  }
+  .teaser {
+    width: 100%;
+    border: 0;
+    border-bottom: 1.5px dashed var(--rule-dashed);
+    background: none;
+    padding: 4px 0;
+    font-size: 24px;
+    color: var(--pen);
+  }
+  .teaser::placeholder {
+    color: #8fa0cf;
+  }
+  .tags-field input {
+    width: 100%;
+    border: 0;
+    border-bottom: 1.5px dashed var(--rule-dashed);
+    background: none;
+    padding: 6px 0;
+    font-size: 14px;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 26px 0 10px;
+    padding-top: 18px;
+    border-top: 1.5px dashed var(--rule-dashed);
+  }
+  .tab {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+    background: none;
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .tab[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .hint {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+
+  /* lined paper: text sits on the ruled lines */
+  .body {
+    --line: 32px;
+    width: 100%;
+    min-height: 60vh;
+    resize: vertical;
+    border: 0;
+    padding: 4px 0 0;
+    font-family: var(--font-display);
+    font-size: 19px;
+    line-height: var(--line);
+    background-color: transparent;
+    background-image: linear-gradient(transparent calc(var(--line) - 1px), #e2dfd3 calc(var(--line) - 1px));
+    background-size: 100% var(--line);
+    background-position: 0 4px;
+    background-attachment: local;
+  }
+  .preview {
+    min-height: 60vh;
+    padding-top: 6px;
+  }
+
+  /* same styles as a published note */
+  .prose {
+    font-size: 18px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+  .prose :global(h2) {
+    font-size: 26px;
+    color: var(--ink);
+    margin: 32px 0 12px;
+    line-height: 1.2;
+  }
+  .prose :global(h3) {
+    font-size: 21px;
+    color: var(--ink);
+    margin: 24px 0 8px;
+  }
+  .prose :global(p),
+  .prose :global(ul),
+  .prose :global(ol) {
+    margin: 0 0 18px;
+  }
+  .prose :global(code) {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: var(--hatch-a);
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+  .prose :global(pre) {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    padding: 18px;
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius);
+    overflow-x: auto;
+  }
+  .prose :global(pre code) {
+    background: none;
+    padding: 0;
+  }
+  .prose :global(blockquote) {
+    margin: 0 0 18px;
+    padding-left: 18px;
+    border-left: 3px solid var(--highlighter);
+    font-family: var(--font-hand);
+    font-size: 24px;
+    color: var(--pen);
+  }
+
+  /* ---------- save bar ---------- */
+  .savebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 10px var(--gutter);
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    backdrop-filter: blur(6px);
+    border-top: 1.5px dashed var(--rule-dashed);
+  }
+  .status {
+    font-size: 13px;
+    color: var(--ink-muted);
+  }
+  .status[data-tone="ok"] {
+    color: #1f6b3a;
+  }
+  .status[data-tone="error"] {
+    color: #a3261b;
+  }
+  .save-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .view-link {
+    font-size: 13px;
+    margin-right: 6px;
+  }
+  .btn {
+    cursor: pointer;
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: progress;
+  }
+
+  /* ---------- sign in ---------- */
+  .signin {
+    margin: 48px auto;
+  }
+  .signin .hi {
+    font-size: 26px;
+    transform: rotate(-2deg);
+    transform-origin: left;
+  }
+  .signin h1 {
+    font-size: clamp(32px, 5vw, 44px);
+    font-weight: 800;
+    margin: 6px 0 14px;
+  }
+  .muted {
+    color: var(--ink-soft);
+  }
+  .signin-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 24px;
+  }
+  .signin-form input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    background: #fff;
+    border: 1.5px solid var(--ink);
+    border-radius: 6px;
+  }
+  .signin-form .btn {
+    align-self: flex-start;
+  }
+  .error {
+    font-size: 13px;
+    color: #a3261b;
+    min-height: 1em;
+  }
+
+  /* ---------- notes panel ---------- */
+  .panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    width: min(420px, 100%);
+    overflow-y: auto;
+    padding: 20px 24px;
+    background: var(--paper-card);
+    border-left: 1.5px solid var(--ink);
+    box-shadow: -6px 0 0 rgba(27, 27, 25, 0.08);
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .panel-head h2 {
+    font-size: 24px;
+    font-weight: 800;
+  }
+  .note-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .note-list :global(button) {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    text-align: left;
+    padding: 14px 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    font: inherit;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .note-list :global(.note-date) {
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+  .note-list :global(.note-title) {
+    flex-basis: 100%;
+    order: 3;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .note-list :global(button:hover .note-title) {
+    text-decoration: underline wavy var(--pen);
+    text-underline-offset: 5px;
+  }
+
+  @media (max-width: 640px) {
+    .hint {
+      display: none;
+    }
+  }
+</style>

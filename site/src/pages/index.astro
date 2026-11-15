@@ -1,0 +1,586 @@
+---
+import { Image } from "astro:assets";
+import Base from "../layouts/Base.astro";
+import ProjectCard from "../components/ProjectCard.astro";
+import avatarFace from "../assets/avatar-face.jpg";
+import { work, projects, archive, links, graduation, timelineStart } from "../data/site";
+import { monthIndex, nowIndex, monthCount, formatRange, formatDuration } from "../data/time";
+import { getNotes, formatDate } from "../data/notes";
+
+const notes = await getNotes();
+const latest = notes[0];
+const recent = notes.slice(0, 3);
+
+// Work timeline ruler: positions as % of the span from timelineStart to now
+const rulerStart = monthIndex(timelineStart);
+const rulerSpan = nowIndex() + 1 - rulerStart;
+const pct = (index: number) => ((index - rulerStart) / rulerSpan) * 100;
+const segments = work.map((job) => ({
+  company: job.company,
+  left: pct(monthIndex(job.start)),
+  width: (monthCount(job) / rulerSpan) * 100,
+  current: !job.end,
+}));
+const firstYear = Math.floor(rulerStart / 12);
+const lastYear = Math.floor(nowIndex() / 12);
+const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i).map((y) => ({
+  label: String(y),
+  left: pct(y * 12),
+}));
+const gradLeft = pct(monthIndex(graduation.date));
+---
+
+<Base>
+  <header class="hero">
+    <div class="intro">
+      <p class="hand hi">hi, I'm Abdalla —</p>
+      <h1>A software engineer who can't stop asking <span class="hl">“how does that work?”</span></h1>
+      <p class="lede">
+        I like finding real problems and building the thing that fixes them, at work and on my own. By day I'm a
+        Sr. Application Developer at CIBC, building data pipelines, RAG assistants, and AI agents. On the side, I've
+        taken my own apps from idea to the App Store, and these days I'm constantly exploring new ways to apply AI.
+      </p>
+      <p class="hand loop" aria-label="spot a problem, prototype it, ship it, repeat">
+        spot a problem → prototype → ship → repeat ↺
+      </p>
+      <div class="ctas">
+        <a class="btn btn-solid" href="#projects">see what I've built</a>
+        <a class="btn btn-ghost" href={links.calendly} target="_blank" rel="noopener">book a call</a>
+      </div>
+    </div>
+
+    <div class="side">
+    <figure class="polaroid">
+      <span class="polaroid-tape" aria-hidden="true"></span>
+      <Image src={avatarFace} alt="Abdalla smiling" width={480} height={480} loading="eager" />
+      <figcaption class="hand">that's me :)</figcaption>
+    </figure>
+
+    <aside class="now" aria-labelledby="now-label">
+      <span class="tape" aria-hidden="true"></span>
+      {
+        latest ? (
+          <>
+            <p id="now-label" class="mono now-label">NOW EXPLORING · {formatDate(latest.data.date).toUpperCase()}</p>
+            <p class="now-title">{latest.data.title}</p>
+            <p class="now-teaser">{latest.data.teaser}</p>
+            <a class="mono" href={`/notes/${latest.id}`}>read the note →</a>
+          </>
+        ) : (
+          <>
+            <p id="now-label" class="mono now-label">NOW EXPLORING</p>
+            <p class="now-title">Notes are on their way.</p>
+            <p class="now-teaser">Short write-ups of whatever I'm currently reading about or poking at.</p>
+          </>
+        )
+      }
+      <p class="hand scribble" aria-hidden="true">fresh off the press ↑</p>
+    </aside>
+    </div>
+  </header>
+
+  <section id="work" class="section" aria-labelledby="work-title">
+    <div class="section-head">
+      <span class="section-num">01</span>
+      <h2 id="work-title" class="section-title">Where I've worked</h2>
+    </div>
+    <div class="ruler" aria-hidden="true">
+      <div class="track">
+        {
+          segments.map((s) => (
+            <span class:list={["seg", { current: s.current }]} style={`left:${s.left}%;width:${s.width}%`}>
+              <span class="mono seg-label">{s.company}</span>
+            </span>
+          ))
+        }
+        <span class="grad-tick" style={`left:${gradLeft}%`}></span>
+      </div>
+      <div class="ticks">
+        {years.map((y) => <span class="mono year" style={`left:${y.left}%`}>{y.label}</span>)}
+        <span class="mono year now">now</span>
+        <span class="hand grad-label" style={`left:${gradLeft}%`}>{graduation.label}</span>
+      </div>
+    </div>
+
+    <ol class="jobs">
+      {
+        work.map((job) => (
+          <li class="job">
+            <div class="meta">
+              <span class="sticker" style={`--tilt:${job.tilt}`} aria-hidden="true">
+                {job.logo ? (
+                  <Image src={job.logo} alt="" width={112} height={112} />
+                ) : (
+                  <span class="monogram">{job.company.charAt(0)}</span>
+                )}
+              </span>
+              <div class="mono when">
+                <p>{formatRange(job)}</p>
+                <p class="duration">{formatDuration(monthCount(job))}</p>
+              </div>
+            </div>
+            <div>
+              <h3>{job.company}</h3>
+              <p class="mono role">{job.role}</p>
+              <details class="more">
+                <summary class="mono">
+                  <span class="label-closed">+ details</span>
+                  <span class="label-open">− less</span>
+                </summary>
+                <p class="summary">{job.summary}</p>
+              </details>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="hand margin-note">Computer Engineering, York University '25 ✎</p>
+  </section>
+
+  <section id="projects" class="section" aria-labelledby="projects-title">
+    <div class="section-head">
+      <span class="section-num">02</span>
+      <h2 id="projects-title" class="section-title">Where my curiosity has taken me</h2>
+      <span class="section-aside">(so far)</span>
+    </div>
+    <div class="grid">
+      {projects.map((p) => <ProjectCard project={p} />)}
+    </div>
+    <p class="mono older">
+      older work →{" "}
+      {
+        archive.map((a, i) => (
+          <>
+            <a href={a.href} target="_blank" rel="noopener">
+              {a.title}
+            </a>
+            {i < archive.length - 1 && " · "}
+          </>
+        ))
+      }
+    </p>
+  </section>
+
+  <section id="notes" class="section" aria-labelledby="notes-title">
+    <div class="section-head">
+      <span class="section-num">03</span>
+      <h2 id="notes-title" class="section-title">Notes from the rabbit hole</h2>
+    </div>
+    {
+      recent.length > 0 ? (
+        <ul class="note-list">
+          {recent.map((n) => (
+            <li>
+              <a href={`/notes/${n.id}`}>
+                <span class="mono">{formatDate(n.data.date)}</span>
+                <span class="note-title">
+                  {n.data.title}
+                  {n.data.draft && <span class="stamp stamp-rust draft">DRAFT</span>}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="empty">Nothing published yet. Check back soon.</p>
+      )
+    }
+    <a class="mono all" href="/notes">all notes →</a>
+  </section>
+</Base>
+
+<style>
+  /* ---------- hero ---------- */
+  .hero {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 56px 48px;
+    align-items: stretch;
+    padding: 64px 0 80px;
+  }
+  .intro {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .hi {
+    font-size: 30px;
+    transform: rotate(-2deg);
+    transform-origin: left;
+  }
+
+  /* right column: photo taped above the "now exploring" card */
+  /* photo pinned to the top (level with "hi, I'm Abdalla"), card to the bottom */
+  .side {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 36px;
+  }
+  .polaroid {
+    position: relative;
+    align-self: flex-end;
+    width: min(190px, 60%);
+    margin: 0;
+    padding: 10px 10px 8px;
+    background: #fff;
+    border: 1.5px solid var(--ink);
+    box-shadow: var(--shadow-hard);
+    transform: rotate(-4deg);
+    transition: transform 0.25s ease;
+  }
+  .polaroid:hover {
+    transform: rotate(1deg) scale(1.03);
+  }
+  .polaroid img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  .polaroid figcaption {
+    font-size: 20px;
+    text-align: center;
+    padding-top: 6px;
+  }
+  .polaroid-tape {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    width: 72px;
+    height: 22px;
+    margin-left: -36px;
+    background: rgba(245, 215, 110, 0.85);
+    transform: rotate(5deg);
+    z-index: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .polaroid,
+    .polaroid:hover {
+      transition: none;
+      transform: rotate(-4deg);
+    }
+  }
+  h1 {
+    font-size: clamp(40px, 6vw, 76px);
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .lede {
+    font-size: clamp(18px, 2vw, 20px);
+    line-height: 1.55;
+    max-width: 560px;
+    color: var(--ink-soft);
+  }
+  .loop {
+    font-size: 24px;
+    margin-top: -8px;
+    transform: rotate(-1deg);
+    transform-origin: left;
+  }
+  .ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .now {
+    position: relative;
+    background: var(--paper-card);
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius);
+    padding: 28px;
+    box-shadow: var(--shadow-hard);
+    transform: rotate(1.2deg);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .tape {
+    position: absolute;
+    top: -14px;
+    left: 40%;
+    width: 96px;
+    height: 26px;
+    background: rgba(245, 215, 110, 0.85);
+    transform: rotate(-3deg);
+  }
+  .now-label {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+  .now-title {
+    font-size: 24px;
+    line-height: 1.3;
+    font-weight: 600;
+  }
+  .now-teaser {
+    font-size: 16px;
+    color: var(--ink-soft);
+  }
+  .now a {
+    font-size: 14px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .scribble {
+    position: absolute;
+    right: 0;
+    bottom: -46px;
+    font-size: 22px;
+    transform: rotate(-4deg);
+  }
+
+  /* ---------- work ---------- */
+  .jobs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .job {
+    display: grid;
+    grid-template-columns: minmax(110px, 1fr) minmax(0, 3fr);
+    gap: 8px 32px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .when {
+    font-size: 14px;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .duration {
+    font-size: 13px;
+    color: var(--ink-muted);
+  }
+
+  /* ---------- timeline ruler ---------- */
+  .ruler {
+    margin: 4px 0 16px;
+  }
+  .track {
+    position: relative;
+    height: 16px;
+    margin-top: 30px; /* room for company labels above */
+    background: linear-gradient(var(--ink), var(--ink)) center / 100% 2px no-repeat;
+  }
+  .seg {
+    position: absolute;
+    top: 0;
+    height: 16px;
+    min-width: 10px;
+    background: var(--highlighter);
+    border: 1.5px solid var(--ink);
+    border-radius: 3px;
+  }
+  .seg.current {
+    background: var(--pen);
+    border-color: var(--pen);
+    border-radius: 3px 0 0 3px;
+  }
+  .seg-label {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .grad-tick {
+    position: absolute;
+    top: -6px;
+    width: 0;
+    height: 28px;
+    border-left: 2px dashed var(--pen);
+  }
+  .ticks {
+    position: relative;
+    height: 44px;
+  }
+  .year {
+    position: absolute;
+    top: 8px;
+    font-size: 12px;
+    color: var(--ink-muted);
+    transform: translateX(-50%);
+  }
+  .year:first-child {
+    transform: none;
+  }
+  .year.now {
+    right: 0;
+    transform: none;
+  }
+  .grad-label {
+    position: absolute;
+    top: 20px;
+    font-size: 20px;
+    transform: translateX(-50%) rotate(-4deg);
+    white-space: nowrap;
+  }
+  @media (max-width: 560px) {
+    .grad-label {
+      display: none;
+    }
+    .ticks {
+      height: 28px;
+    }
+  }
+
+  /* company logos as stickers stuck into the notebook margin */
+  .sticker {
+    flex-shrink: 0;
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    background: #fff;
+    border: 1.5px solid var(--ink);
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--ink);
+    transform: rotate(var(--tilt, 0deg));
+    transition: transform 0.2s ease;
+  }
+  .job:hover .sticker {
+    transform: rotate(0deg) scale(1.08);
+  }
+  .sticker img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .monogram {
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--pen);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sticker,
+    .job:hover .sticker {
+      transition: none;
+    }
+  }
+  .job h3 {
+    font-size: 24px;
+  }
+  .role {
+    font-size: 13px;
+    color: var(--ink-muted);
+    margin-top: 4px;
+  }
+
+  /* collapsed by default; "+ details" opens a short description */
+  .more summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 13px;
+    color: var(--pen);
+    cursor: pointer;
+    list-style: none;
+  }
+  .more summary::-webkit-details-marker {
+    display: none;
+  }
+  .more summary:hover {
+    text-decoration: underline wavy var(--pen);
+    text-underline-offset: 5px;
+  }
+  .more .label-open,
+  .more[open] .label-closed {
+    display: none;
+  }
+  .more[open] .label-open {
+    display: inline;
+  }
+  .summary {
+    font-size: 17px;
+    color: var(--ink-soft);
+    max-width: 680px;
+    padding-bottom: 4px;
+  }
+  .margin-note {
+    font-size: 24px;
+    margin-top: 20px;
+    text-align: right;
+    transform: rotate(-1.5deg);
+  }
+
+  /* ---------- projects ---------- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: 28px;
+  }
+  .older {
+    margin-top: 28px;
+    font-size: 14px;
+    color: var(--ink-muted);
+  }
+
+  /* ---------- notes ---------- */
+  .note-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .note-list a {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 4px 24px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--rule);
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .note-list .mono {
+    font-size: 14px;
+    color: var(--ink-muted);
+    padding-top: 3px;
+  }
+  .note-title {
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .note-list a:hover .note-title {
+    text-decoration: underline wavy var(--pen);
+    text-underline-offset: 5px;
+  }
+  .draft {
+    margin-left: 10px;
+    vertical-align: middle;
+  }
+  .empty {
+    color: var(--ink-soft);
+  }
+  .all {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 16px;
+    font-size: 14px;
+  }
+
+  @media (max-width: 560px) {
+    .job,
+    .note-list a {
+      grid-template-columns: 1fr;
+    }
+    .meta {
+      margin-bottom: 4px;
+    }
+  }
+</style>
