@@ -41,7 +41,7 @@ export const work: Job[] = [
     company: "CIBC",
     role: "Sr. Application Developer, Automation & Analytics",
     summary:
-      "I work on AI and automation for Capital Markets: building RAG assistants and AI agents that help teams find answers faster, and data pipelines that take repetitive work off people's plates.",
+      "I work on AI and automation for Capital Markets: building RAG assistants and AI agents that make everyday tasks faster, and data pipelines that take repetitive work off people's plates.",
     logo: cibcLogo,
     tilt: "-4deg",
   },
