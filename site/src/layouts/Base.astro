@@ -1,0 +1,170 @@
+---
+import "../styles/global.css";
+import { links } from "../data/site";
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = "Abdalla Sarhan — software engineer",
+  description = "Abdalla Sarhan is a software engineer in Toronto building AI assistants and agents, and a person who can't stop asking how things work.",
+} = Astro.props;
+
+const path = Astro.url.pathname;
+const nav = [
+  { label: "work", href: "/#work" },
+  { label: "projects", href: "/#projects" },
+  { label: "notes", href: "/notes" },
+  { label: "about", href: "/about" },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Caveat:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <a class="skip" href="#main">skip to content</a>
+    <header class="wrap topbar">
+      <a href="/" class="logo mono">abdalla.sarhan/</a>
+      <nav aria-label="Main">
+        <ul>
+          {
+            nav.map((item) => (
+              <li>
+                <a href={item.href} aria-current={path.startsWith(item.href) && item.href !== "/" ? "page" : undefined}>
+                  {item.label}
+                </a>
+              </li>
+            ))
+          }
+          <li><a class="cta" href={links.calendly} target="_blank" rel="noopener">book a call ↗</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="main" class="wrap">
+      <slot />
+    </main>
+
+    <footer class="wrap footer">
+      <p class="hand sign-off">you made it to the last page :)</p>
+      <ul class="mono">
+        <li><a href={links.github} target="_blank" rel="noopener">github</a></li>
+        <li><a href={links.linkedin} target="_blank" rel="noopener">linkedin</a></li>
+        <li><a href={links.calendly} target="_blank" rel="noopener">book a call</a></li>
+        <li><a href={links.email}>email</a></li>
+      </ul>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .skip {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 8px 12px;
+    font-family: var(--font-mono);
+    z-index: 10;
+  }
+  .skip:focus {
+    left: 8px;
+  }
+
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+  .logo {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 20px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-mono);
+    font-size: 14px;
+  }
+  nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  nav a:hover,
+  nav a[aria-current="page"] {
+    text-decoration: underline wavy var(--pen);
+    text-underline-offset: 6px;
+  }
+  nav .cta {
+    background: var(--pen);
+    color: var(--paper);
+    padding: 0 16px;
+    border-radius: 6px;
+  }
+  nav .cta:hover {
+    background: var(--pen-dark);
+    color: var(--paper);
+    text-decoration: none;
+  }
+
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-top: 24px;
+    padding-top: 40px;
+    padding-bottom: 64px;
+    border-top: 1.5px dashed var(--rule-dashed);
+  }
+  .sign-off {
+    font-size: 28px;
+  }
+  .footer ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+  }
+  .footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+</style>

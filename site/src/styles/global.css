@@ -1,0 +1,218 @@
+/* ------------------------------------------------------------------
+   Lab Notebook — design tokens
+   ------------------------------------------------------------------ */
+:root {
+  --paper: #f6f4ee;
+  --paper-card: #fffdf7;
+  --grid: #e4e1d7;
+  --rule: #d8d4c8;
+  --rule-dashed: #b9b4a6;
+  --hatch-a: #ece9e0;
+  --hatch-b: #ddd9cd;
+
+  --ink: #1b1b19;
+  --ink-soft: #3a3a36;
+  --ink-muted: #5b5b55;
+
+  --pen: #1e3a8a;        /* ink-blue: links, margin notes */
+  --pen-dark: #172554;
+  --stamp: #8a3b12;      /* rust: "shipped" stamps */
+  --highlighter: #f5d76e;
+
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-hand: "Caveat", cursive;
+
+  --max: 1120px;
+  --gutter: 24px;
+  --radius: 4px;
+  --shadow-hard: 6px 6px 0 var(--ink);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-display);
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.5;
+}
+
+img,
+video {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: var(--pen);
+  text-underline-offset: 3px;
+}
+a:hover {
+  color: var(--pen-dark);
+}
+
+:focus-visible {
+  outline: 2px dashed var(--pen);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.wrap {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+/* ---------- shared bits ---------- */
+.mono {
+  font-family: var(--font-mono);
+}
+
+.hand {
+  font-family: var(--font-hand);
+  color: var(--pen);
+}
+
+/* highlighter swipe — animates in on load */
+.hl {
+  background-image: linear-gradient(var(--highlighter), var(--highlighter));
+  background-repeat: no-repeat;
+  background-position: 0 85%;
+  background-size: 0% 42%;
+  animation: swipe 0.9s 0.35s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+@keyframes swipe {
+  to {
+    background-size: 100% 42%;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.hatch {
+  background-color: var(--hatch-a);
+  background-image: repeating-linear-gradient(45deg, var(--hatch-b) 0 2px, transparent 2px 12px);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  text-decoration: none;
+  border: 1.5px solid var(--ink);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.btn-solid {
+  background: var(--ink);
+  color: var(--paper);
+}
+.btn-solid:hover {
+  color: var(--paper);
+}
+.btn-ghost {
+  color: var(--ink);
+}
+.btn-ghost:hover {
+  color: var(--ink);
+}
+
+.stamp {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border: 1.5px solid currentColor;
+  white-space: nowrap;
+  transform: rotate(var(--tilt, -3deg));
+}
+.stamp-pen {
+  color: var(--pen);
+}
+.stamp-rust {
+  color: var(--stamp);
+}
+
+.section {
+  padding: 56px 0;
+  border-top: 1.5px dashed var(--rule-dashed);
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-bottom: 32px;
+}
+.section-num {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.section-title {
+  font-size: clamp(30px, 4vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.section-aside {
+  font-family: var(--font-hand);
+  font-size: 24px;
+  color: var(--pen);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .hl {
+    animation: none;
+    background-size: 100% 42%;
+  }
+  .btn,
+  .btn:hover {
+    transition: none;
+    transform: none;
+  }
+}

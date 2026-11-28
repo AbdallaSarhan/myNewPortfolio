@@ -1,0 +1,8 @@
+# Deploys the Astro site in site/ (the old CRA app in portfolio/ is not built).
+[build]
+  base = "site"
+  command = "npm run build"
+  publish = "dist"   # relative to base → site/dist
+
+[build.environment]
+  NODE_VERSION = "22.21.1"

@@ -1,0 +1,113 @@
+---
+import Base from "../../layouts/Base.astro";
+import { getNotes, formatDate } from "../../data/notes";
+
+const notes = await getNotes();
+---
+
+<Base title="Notes — Abdalla Sarhan" description="Short notes on whatever Abdalla is currently reading about or poking at.">
+  <header class="head">
+    <p class="hand">the rabbit hole —</p>
+    <h1>Notes</h1>
+    <p class="lede">
+      Short, dated write-ups of whatever I'm currently reading about or poking at. Rough thinking, not polished essays.
+    </p>
+  </header>
+
+  <section class="section" aria-label="All notes">
+    {
+      notes.length > 0 ? (
+        <ul>
+          {notes.map((n) => (
+            <li>
+              <a href={`/notes/${n.id}`}>
+                <span class="mono date">{formatDate(n.data.date)}</span>
+                <span class="body">
+                  <span class="title">
+                    {n.data.title}
+                    {n.data.draft && <span class="stamp stamp-rust draft">DRAFT</span>}
+                  </span>
+                  <span class="teaser">{n.data.teaser}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="empty">Nothing published yet. Check back soon.</p>
+      )
+    }
+  </section>
+</Base>
+
+<style>
+  .head {
+    padding: 56px 0 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .head .hand {
+    font-size: 28px;
+    transform: rotate(-2deg);
+    transform-origin: left;
+  }
+  h1 {
+    font-size: clamp(44px, 7vw, 80px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .lede {
+    font-size: 19px;
+    color: var(--ink-soft);
+    max-width: 600px;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  a {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 4px 24px;
+    padding: 22px 0;
+    border-bottom: 1px solid var(--rule);
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .date {
+    font-size: 14px;
+    color: var(--ink-muted);
+    padding-top: 4px;
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .title {
+    font-size: 22px;
+    font-weight: 600;
+  }
+  a:hover .title {
+    text-decoration: underline wavy var(--pen);
+    text-underline-offset: 5px;
+  }
+  .teaser {
+    color: var(--ink-soft);
+  }
+  .draft {
+    margin-left: 10px;
+    vertical-align: middle;
+  }
+  .empty {
+    color: var(--ink-soft);
+  }
+  @media (max-width: 560px) {
+    a {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
