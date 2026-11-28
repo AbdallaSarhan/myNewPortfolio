@@ -1,0 +1,60 @@
+---
+/** Collapsed-by-default technical notes for a project card. */
+interface Props {
+  items: string[];
+}
+const { items } = Astro.props;
+---
+
+<details class="hood">
+  <summary class="mono">
+    <span class="closed">+ under the hood</span>
+    <span class="open">− less</span>
+  </summary>
+  <ul>
+    {items.map((d) => <li>{d}</li>)}
+  </ul>
+</details>
+
+<style>
+  .hood[open] {
+    flex-basis: 100%; /* when sitting in a row of links, drop onto its own line */
+  }
+  summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 13px;
+    color: var(--pen);
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:hover {
+    text-decoration: underline wavy var(--pen);
+    text-underline-offset: 5px;
+  }
+  .open,
+  .hood[open] .closed {
+    display: none;
+  }
+  .hood[open] .open {
+    display: inline;
+  }
+  ul {
+    margin: 0 0 6px;
+    padding-left: 18px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  li + li {
+    margin-top: 4px;
+  }
+  li::marker {
+    content: "→  ";
+    color: var(--pen);
+  }
+</style>
